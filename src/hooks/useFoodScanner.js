@@ -28,6 +28,8 @@ import { useCameraStream } from './useCameraStream';
 
 const GUIDE_SHAPE_STORAGE_KEY = 'nutriscan_guide_shape';
 const VALID_GUIDE_SHAPES = new Set(['circle', 'square', 'none']);
+const MAX_SCAN_IMAGE_DIMENSION = 800;
+const SCAN_IMAGE_QUALITY = 0.82;
 
 const dataUrlToBlob = (dataUrl) => {
   try {
@@ -45,6 +47,65 @@ const dataUrlToBlob = (dataUrl) => {
     return null;
   }
 };
+
+const resizeImageInput = (
+  source,
+  maxDim = MAX_SCAN_IMAGE_DIMENSION,
+  quality = SCAN_IMAGE_QUALITY
+) =>
+  new Promise((resolve, reject) => {
+    const isBlob = source instanceof Blob;
+    const objectUrl = isBlob ? URL.createObjectURL(source) : null;
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const origW = img.naturalWidth || img.width;
+        const origH = img.naturalHeight || img.height;
+        if (!origW || !origH) {
+          throw new Error('Dimensi gambar tidak valid');
+        }
+
+        const scale = Math.min(1, maxDim / Math.max(origW, origH));
+        const targetW = Math.max(1, Math.round(origW * scale));
+        const targetH = Math.max(1, Math.round(origH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const resizedDataUrl = canvas.toDataURL('image/jpeg', quality);
+        canvas.toBlob(
+          (resizedBlob) => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            if (resizedBlob) {
+              resolve({ dataUrl: resizedDataUrl, blob: resizedBlob });
+            } else {
+              const fallbackBlob = dataUrlToBlob(resizedDataUrl);
+              resolve({
+                dataUrl: resizedDataUrl,
+                blob: fallbackBlob || (isBlob ? source : null),
+              });
+            }
+          },
+          'image/jpeg',
+          quality
+        );
+      } catch (err) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+
+    img.onerror = () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      reject(new Error('Gagal membaca gambar'));
+    };
+
+    img.src = objectUrl || String(source || '');
+  });
 
 export const useFoodScanner = () => {
   const { user, setUser, isGuest } = useAuth();
@@ -188,19 +249,30 @@ export const useFoodScanner = () => {
 
   const handleCaptureAnalyze = useCallback(async () => {
     if (phase !== PHASE.LIVE || isGuestQuotaReached) return;
-    const dataUrl = captureSnapshot();
-    if (!dataUrl) return;
-    const imageBlob = dataUrlToBlob(dataUrl);
-    setSnapshot(dataUrl);
-    if (imageBlob) setSnapshotBlob(imageBlob);
+    const rawDataUrl = captureSnapshot();
+    if (!rawDataUrl) return;
     stopStream();
     setSaveError('');
     setSaveSuccess(false);
 
-    await runAnalysis(imageBlob);
+    let finalDataUrl = rawDataUrl;
+    let finalBlob = dataUrlToBlob(rawDataUrl);
+    try {
+      const resized = await resizeImageInput(rawDataUrl);
+      if (resized?.dataUrl && resized?.blob) {
+        finalDataUrl = resized.dataUrl;
+        finalBlob = resized.blob;
+      }
+    } catch (err) {
+      console.warn('Resize kamera gagal, pakai ukuran asli:', err);
+    }
+
+    setSnapshot(finalDataUrl);
+    if (finalBlob) setSnapshotBlob(finalBlob);
+    await runAnalysis(finalBlob);
   }, [phase, isGuestQuotaReached, captureSnapshot, stopStream, runAnalysis, setSnapshotBlob]);
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     if (isGuestQuotaReached) {
       e.target.value = '';
       return;
@@ -208,16 +280,26 @@ export const useFoodScanner = () => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSnapshot(reader.result);
-      setSnapshotBlob(file);
-      stopStream();
-      setSaveError('');
-      setSaveSuccess(false);
-      runAnalysis(file);
-    };
-    reader.readAsDataURL(file);
+
+    stopStream();
+    setSaveError('');
+    setSaveSuccess(false);
+
+    try {
+      const resized = await resizeImageInput(file);
+      setSnapshot(resized.dataUrl);
+      setSnapshotBlob(resized.blob);
+      await runAnalysis(resized.blob);
+    } catch (err) {
+      console.warn('Resize galeri gagal, fallback ke FileReader:', err);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setSnapshot(reader.result);
+        setSnapshotBlob(file);
+        runAnalysis(file);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleReset = useCallback(() => {
