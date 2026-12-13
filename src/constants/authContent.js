@@ -1,6 +1,6 @@
 export const REGISTER_BENEFITS = [
   'Penyimpanan riwayat makanan permanen',
-  'Perhitungan otomatis target kalori harian',
+  'Pantau target kalori & makronutrisi harian',
   'Pengenalan otomatis untuk aneka menu makanan nusantara',
   '100% Gratis dan aman digunakan',
 ];
