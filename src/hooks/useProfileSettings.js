@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { fetchProfile, updateUserProfile } from '../services/authService';
+import { fetchProfile, updateUserProfile, changeUserPassword } from '../services/authService';
+import { deleteAllFoodLogs } from '../services/logService';
 import { parseHealthConditions, getActiveHealthConditions } from '../utils/nutrition';
 
 export const useProfileSettings = () => {
@@ -15,9 +16,9 @@ export const useProfileSettings = () => {
   const [height, setHeight] = useState(user?.tinggi_badan || 170);
   const [age, setAge] = useState(user?.umur || 22);
 
-  // Health Conditions State
+  // Health Conditions State (Mode Tamu selalu kosong dan terkunci)
   const [healthConditions, setHealthConditions] = useState(() =>
-    getActiveHealthConditions(user, isGuest)
+    isGuest ? [] : getActiveHealthConditions(user, false)
   );
 
   // ── 2. Modal Visibility States ────────────────────────────────────────────
@@ -66,7 +67,7 @@ export const useProfileSettings = () => {
         localStorage.setItem('nutriscan_health_conditions', JSON.stringify(parsed));
       }
     } else if (isGuest) {
-      setHealthConditions(getActiveHealthConditions(null, true));
+      setHealthConditions([]);
     }
   }, [user, isGuest]);
 
@@ -158,6 +159,10 @@ export const useProfileSettings = () => {
 
   // ── Handlers: Health Conditions ───────────────────────────────────────────
   const handleOpenHealthModal = () => {
+    if (isGuest) {
+      setShowGuestModal(true);
+      return;
+    }
     setTempConditions([...healthConditions]);
     setIsHealthModalOpen(true);
   };
@@ -179,12 +184,18 @@ export const useProfileSettings = () => {
   };
 
   const handleSaveHealthConditions = async () => {
+    if (isGuest) {
+      setIsHealthModalOpen(false);
+      setShowGuestModal(true);
+      return;
+    }
+
     const cleaned = [...new Set(tempConditions.map((c) => String(c).trim()).filter(Boolean))];
     setHealthConditions(cleaned);
     localStorage.setItem('nutriscan_health_conditions', JSON.stringify(cleaned));
 
     const token = localStorage.getItem('token');
-    if (!isGuest && token) {
+    if (token) {
       try {
         const res = await updateUserProfile({ kondisi_medis: cleaned });
         const updatedUser = res?.data?.user;
@@ -205,8 +216,18 @@ export const useProfileSettings = () => {
   };
 
   // ── Handlers: Privacy & Security ──────────────────────────────────────────
-  const handleUpdatePassword = (e) => {
+  const handleUpdatePassword = async (e) => {
     e.preventDefault();
+    setPasswordFeedback(null);
+
+    if (isGuest) {
+      setPasswordFeedback({
+        type: 'error',
+        text: 'Silakan masuk ke akun untuk mengubah kata sandi.',
+      });
+      return;
+    }
+
     if (!oldPassword) {
       setPasswordFeedback({ type: 'error', text: 'Masukkan kata sandi lama.' });
       return;
@@ -215,29 +236,61 @@ export const useProfileSettings = () => {
       setPasswordFeedback({ type: 'error', text: 'Kata sandi baru minimal 6 karakter.' });
       return;
     }
+    if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setPasswordFeedback({
+        type: 'error',
+        text: 'Kata sandi baru harus mengandung kombinasi huruf dan angka (tidak boleh hanya simbol).',
+      });
+      return;
+    }
+    if (newPassword === oldPassword) {
+      setPasswordFeedback({
+        type: 'error',
+        text: 'Kata sandi baru tidak boleh sama dengan kata sandi lama.',
+      });
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setPasswordFeedback({ type: 'error', text: 'Konfirmasi kata sandi tidak cocok.' });
       return;
     }
 
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setPasswordFeedback({ type: 'success', text: 'Kata sandi berhasil diperbarui!' });
-    setTimeout(() => {
-      setPasswordFeedback(null);
-      setIsPrivacyModalOpen(false);
-      showToast('Kata sandi berhasil diperbarui!');
-    }, 1200);
+    try {
+      await changeUserPassword({ oldPassword, newPassword });
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordFeedback({ type: 'success', text: 'Kata sandi berhasil diperbarui!' });
+      setTimeout(() => {
+        setPasswordFeedback(null);
+        setIsPrivacyModalOpen(false);
+        showToast('Kata sandi berhasil diperbarui!');
+      }, 1200);
+    } catch (err) {
+      setPasswordFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Gagal memperbarui kata sandi. Coba lagi.',
+      });
+    }
   };
 
-  const handleClearHistory = () => {
-    if (window.confirm('Yakin ingin menghapus semua riwayat pindaian dan catatan makanan?')) {
+  const handleClearHistory = async () => {
+    if (!window.confirm('Yakin ingin menghapus semua riwayat pindaian dan catatan makanan?')) {
+      return;
+    }
+
+    try {
+      if (!isGuest) {
+        await deleteAllFoodLogs();
+      }
       sessionStorage.removeItem('guest_logs');
       localStorage.removeItem('guest_logs');
       localStorage.removeItem('guestLogs');
       setIsPrivacyModalOpen(false);
       showToast('Seluruh riwayat pindaian berhasil dibersihkan!');
+    } catch (err) {
+      console.error('Gagal menghapus riwayat di server:', err);
+      showToast(err.response?.data?.message || 'Gagal menghapus riwayat. Coba lagi.');
     }
   };
 

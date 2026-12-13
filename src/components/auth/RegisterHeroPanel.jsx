@@ -31,7 +31,7 @@ const RegisterHeroPanel = () => (
       </h2>
 
       <p className="text-emerald-100/90 text-sm leading-relaxed mb-8 font-medium">
-        Simpan histori makanan secara permanen, hitung target harian secara otomatis, dan dapatkan tren nutrisi lengkap setiap minggunya.
+        Simpan histori makanan secara permanen, atur target kalori harian sesuai kebutuhanmu, dan dapatkan tren nutrisi lengkap setiap minggunya.
       </p>
 
       <div className="space-y-3">
@@ -47,7 +47,7 @@ const RegisterHeroPanel = () => (
     </div>
 
     <div className="relative z-10 pt-6 border-t border-white/15 text-xs text-emerald-200/80 font-medium">
-      © CAPSTONE 2026. NutriScan.
+      © 2026 Universitas Muhammadiyah Yogyakarta (UMY). NutriScan.
     </div>
   </div>
 );

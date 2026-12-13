@@ -17,8 +17,12 @@ const Register = () => {
 
           {/* Header Mobile Only */}
           <div className="text-center mb-8 lg:hidden">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-600 rounded-xl shadow-md mb-4 font-bold text-white text-3xl tracking-tight">
-              N
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-600 rounded-xl shadow-md mb-4 p-2.5">
+              <img
+                src="/NS_Putih.png"
+                alt="NutriScan"
+                className="w-full h-full object-contain"
+              />
             </div>
             <h1 className="text-3xl font-black text-gray-800 tracking-tight">Buat Akun</h1>
             <p className="text-gray-500 mt-1 text-sm font-medium">Mulai perjalanan sehat kamu bersama NutriScan</p>
@@ -34,7 +38,7 @@ const Register = () => {
           />
 
           <p className="text-center text-xs text-slate-400 mt-6 font-medium">
-            © CAPSTONE 2026 . Catatan Nutrisi Harian.
+            © 2026 UMY • NutriScan — Catatan Nutrisi Harian.
           </p>
         </div>
       </div>

@@ -19,6 +19,11 @@ export const deleteFoodLog = async (id) => {
   return res.data;
 };
 
+export const deleteAllFoodLogs = async () => {
+  const res = await api.delete('/log-konsumsi');
+  return res.data;
+};
+
 export const saveFoodLog = async ({ makananId, ukuranPorsi, snapshotBlob }) => {
   const fd = new FormData();
   fd.append('makanan_id', makananId);

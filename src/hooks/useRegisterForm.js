@@ -18,6 +18,17 @@ export const useRegisterForm = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const password = String(form.password || '');
+    if (password.length < 6) {
+      setError('Kata sandi minimal 6 karakter.');
+      return;
+    }
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError('Kata sandi harus mengandung kombinasi huruf dan angka (tidak boleh hanya simbol).');
+      return;
+    }
+
     setLoading(true);
     try {
       // 1. Register User
@@ -26,6 +37,7 @@ export const useRegisterForm = () => {
         target_kalori: Number(form.target_kalori),
         berat_badan: Number(form.berat_badan),
         tinggi_badan: Number(form.tinggi_badan),
+        umur: Number(form.umur),
       });
 
       // 2. Auto-login to obtain token
@@ -34,7 +46,7 @@ export const useRegisterForm = () => {
         password: form.password,
       });
 
-      // 3. Update Auth Context & Trigger syncGuestData (which is inside login function)
+      // 3. Update Auth Context
       await login(user, token);
 
       navigate('/');

@@ -8,7 +8,7 @@ const RegisterFormCard = ({ form, error, loading, onChange, onSubmit }) => (
   <div className="bg-white rounded-xl shadow-sm border border-slate-200/80 p-7 sm:p-10">
     <div className="mb-6 hidden lg:block">
       <h2 className="text-2xl font-black text-[#1E293B] tracking-tight">Pendaftaran Akun Baru</h2>
-      <p className="text-slate-500 text-sm font-medium mt-1">Lengkapi data diri untuk menghitung kebutuhan kalori Anda</p>
+      <p className="text-slate-500 text-sm font-medium mt-1">Lengkapi data diri dan target kalori harian Anda</p>
     </div>
     {error && (
       <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm flex items-center gap-2">
@@ -19,7 +19,7 @@ const RegisterFormCard = ({ form, error, loading, onChange, onSubmit }) => (
     <form onSubmit={onSubmit}>
       <InputField icon={User} label="Nama Lengkap" id="nama" value={form.nama} onChange={onChange} placeholder="John Doe" required />
       <InputField icon={Mail} label="Email" type="email" id="email" value={form.email} onChange={onChange} placeholder="email@kamu.com" required />
-      <InputField icon={Lock} label="Password" type="password" id="password" value={form.password} onChange={onChange} placeholder="Min. 8 karakter" required />
+      <InputField icon={Lock} label="Password" type="password" id="password" value={form.password} onChange={onChange} placeholder="Min. 6 karakter (huruf & angka)" required />
 
       {/* Grid 2 kolom */}
       <div className="grid grid-cols-2 gap-3 mb-4">

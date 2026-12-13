@@ -75,8 +75,8 @@ const Login = () => {
           {/* Feature Bullets */}
           <div className="space-y-4">
             {[
-              { title: 'Scan Makanan Instan', desc: 'Kenali menu makanan lokal & internasional via kamera' },
-              { title: 'Rincian Makronutrisi Akurat', desc: 'Kalkulasi otomatis kalori, protein, karbohidrat, dan lemak' },
+              { title: 'Scan Makanan Instan', desc: 'Kenali aneka menu makanan lokal Indonesia via kamera' },
+              { title: 'Rincian Makronutrisi Akurat', desc: 'Kalkulasi otomatis kalori, protein, karbohidrat, dan lemak berbasis TKPI' },
               { title: 'Grafik & Riwayat Harian', desc: 'Pantau konsistensi dan asupan nutrisi Anda dari waktu ke waktu' },
             ].map((feat, idx) => (
               <div key={idx} className="flex items-start gap-3.5 bg-white/10 backdrop-blur-xs p-3.5 rounded-lg border border-white/10">
@@ -94,7 +94,7 @@ const Login = () => {
 
         {/* Footer Note */}
         <div className="relative z-10 pt-6 border-t border-white/15 text-xs text-emerald-200/80 font-medium flex items-center justify-between">
-          <span>© CAPSTONE 2026. Dibuat untuk gaya hidup lebih sehat.</span>
+          <span>© 2026 Universitas Muhammadiyah Yogyakarta (UMY). NutriScan.</span>
           <span className="bg-white/15 px-3 py-1 rounded-full text-[11px] font-bold">Versi Web &amp; Desktop</span>
         </div>
       </div>
@@ -225,7 +225,7 @@ const Login = () => {
           </div>
 
           <p className="text-center text-xs text-slate-400 mt-6 font-medium">
-            © CAPSTONE 2026. NutriScan — Catatan Nutrisi Harian.
+            © 2026 UMY • NutriScan — Catatan Nutrisi Harian.
           </p>
         </div>
       </div>

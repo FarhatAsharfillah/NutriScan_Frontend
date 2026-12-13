@@ -17,6 +17,14 @@ export const updateUserProfile = async (payload) => {
   return api.put('/auth/profile', payload);
 };
 
+export const changeUserPassword = async ({ oldPassword, newPassword }) => {
+  const res = await api.put('/auth/password', {
+    oldPassword,
+    newPassword,
+  });
+  return res.data;
+};
+
 export const syncGuestData = async (logIds, token) => {
   return api.post(
     '/auth/sync-guest-data',
