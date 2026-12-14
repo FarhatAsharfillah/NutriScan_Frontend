@@ -28,7 +28,7 @@ const HealthStatsSection = ({ stats = {} }) => {
           <span className="text-2xl font-bold text-emerald-500 mb-1">
             {todayMealCount}
           </span>
-          <span className="text-xs text-slate-400 leading-tight">menu</span>
+          <span className="text-xs text-slate-400 leading-tight">kali makan</span>
           <span className="text-xs font-medium text-slate-500 leading-tight">Dicatat Hari Ini</span>
         </div>
       </div>

@@ -11,6 +11,7 @@ import {
   saveGuestLogToStorage,
   buildRecommendedMeals,
   computeHealthAndWeeklyStats,
+  groupLogsIntoMeals,
 } from '../utils/dashboardStats';
 
 export const useDashboardData = () => {
@@ -78,6 +79,11 @@ export const useDashboardData = () => {
   const targetKalori = Number(user?.target_kalori) || 2000;
   const summary = extractDailySummary(dailyData, targetKalori);
 
+  const todayMealCount = useMemo(
+    () => groupLogsIntoMeals(summary.logs).length,
+    [summary.logs]
+  );
+
   const { weeklyChart, avgKalori, streak } = useMemo(
     () => computeHealthAndWeeklyStats(getCurrentWeekDates(new Date()), logsByDate),
     [logsByDate]
@@ -125,7 +131,7 @@ export const useDashboardData = () => {
     healthStats: {
       streak,
       avgKalori,
-      todayMealCount: summary.logs.length,
+      todayMealCount,
     },
     recommendedMeals,
     healthConditions,

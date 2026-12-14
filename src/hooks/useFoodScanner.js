@@ -340,7 +340,7 @@ export const useFoodScanner = () => {
     [detectedItems]
   );
 
-  const persistGuestLog = (item, totalGram, idx = 0) => {
+  const persistGuestLog = (item, totalGram, idx = 0, savedAt = new Date().toISOString()) => {
     let guestLogs = [];
     try {
       const parsed = JSON.parse(sessionStorage.getItem('guest_logs') || '[]');
@@ -351,7 +351,7 @@ export const useFoodScanner = () => {
 
     const nutrition = calcNutrition(item.makanan, totalGram);
     guestLogs.push({
-      id               : `guest-${idx}-${Date.now()}`,
+      id               : `guest-${idx}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       makanan_id       : item.makanan.id,
       nama_makanan     : item.makanan.nama_makanan || 'Makanan',
       ukuran_porsi     : totalGram,
@@ -359,13 +359,14 @@ export const useFoodScanner = () => {
       total_protein    : nutrition.protein,
       total_karbohidrat: nutrition.karbohidrat,
       total_lemak      : nutrition.lemak,
-      created_at       : new Date().toISOString(),
+      created_at       : savedAt,
     });
     sessionStorage.setItem('guest_logs', JSON.stringify(guestLogs));
   };
 
   const handleSave = async () => {
-    if (detectedItems.length === 0) {
+    const validItems = detectedItems.filter((item) => item.makanan?.id);
+    if (validItems.length === 0) {
       setSaveError('Tidak ada item yang akan disimpan.');
       return;
     }
@@ -373,20 +374,23 @@ export const useFoodScanner = () => {
     setSaving(true);
 
     try {
-      for (let i = 0; i < detectedItems.length; i += 1) {
-        const item = detectedItems[i];
-        if (!item.makanan?.id) continue;
-        const totalGram = calcTotalGram(item.beratGram);
-
-        if (isGuest) {
-          persistGuestLog(item, totalGram, i);
-        } else {
-          await saveFoodLog({
-            makananId   : item.makanan.id,
-            ukuranPorsi : totalGram,
-            snapshotBlob: snapshotBlob && !item.id?.startsWith('manual') ? snapshotBlob : null,
-          });
-        }
+      if (isGuest) {
+        const savedAt = new Date().toISOString();
+        validItems.forEach((item, i) => {
+          const totalGram = calcTotalGram(item.beratGram);
+          persistGuestLog(item, totalGram, i, savedAt);
+        });
+      } else {
+        await Promise.all(
+          validItems.map((item) => {
+            const totalGram = calcTotalGram(item.beratGram);
+            return saveFoodLog({
+              makananId   : item.makanan.id,
+              ukuranPorsi : totalGram,
+              snapshotBlob: snapshotBlob && !item.id?.startsWith('manual') ? snapshotBlob : null,
+            });
+          })
+        );
       }
 
       setSaveSuccess(true);

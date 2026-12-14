@@ -33,7 +33,7 @@ const HistorySummaryCard = ({ onOpenAnalytics, activeTab = 'Minggu Ini', periodL
           <p className="text-[20px] font-black text-[#1E293B] tracking-tight leading-none mb-1">
             {mealCount}
           </p>
-          <p className="text-[11px] text-slate-500 font-semibold">Makanan Dicatat</p>
+          <p className="text-[11px] text-slate-500 font-semibold">Kali Makan Dicatat</p>
         </div>
         <div className="text-right">
           <p className="text-[20px] font-black text-[#10B981] tracking-tight leading-none mb-1">

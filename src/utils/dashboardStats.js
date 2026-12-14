@@ -35,6 +35,116 @@ export const getCurrentWeekDates = (now = new Date()) => {
   });
 };
 
+export const groupLogsIntoMeals = (logs = [], windowMs = 15000) => {
+  if (!Array.isArray(logs) || logs.length === 0) return [];
+
+  const round2 = (val) => parseFloat((Number(val) || 0).toFixed(2));
+  const getTimeMs = (item) => {
+    const ts = new Date(item?.created_at || 0).getTime();
+    return Number.isFinite(ts) ? ts : null;
+  };
+
+  const sorted = [...logs].sort((a, b) => (getTimeMs(b) ?? 0) - (getTimeMs(a) ?? 0));
+
+  const clusters = [];
+  sorted.forEach((log) => {
+    const ts = getTimeMs(log);
+    const dateKey = toLocalDateKey(log?.created_at || Date.now());
+    const lastCluster = clusters[clusters.length - 1];
+
+    const canJoinLast =
+      lastCluster &&
+      ts !== null &&
+      lastCluster.lastTs !== null &&
+      dateKey === lastCluster.dateKey &&
+      Math.abs(lastCluster.lastTs - ts) <= windowMs;
+
+    if (canJoinLast) {
+      lastCluster.items.push(log);
+      lastCluster.lastTs = ts;
+    } else {
+      clusters.push({
+        dateKey,
+        lastTs: ts,
+        items: [log],
+      });
+    }
+  });
+
+  return clusters.map((cluster, idx) => {
+    const rawItems = cluster.items;
+    if (rawItems.length === 1) {
+      const single = rawItems[0];
+      return {
+        ...single,
+        isGroup: false,
+        itemCount: 1,
+        items: [single],
+      };
+    }
+
+    // Urutkan komponen dari kalori terbesar agar hidangan utama muncul di depan
+    const orderedItems = [...rawItems].sort(
+      (a, b) =>
+        (Number(b.total_kalori ?? b.kalori) || 0) -
+        (Number(a.total_kalori ?? a.kalori) || 0)
+    );
+
+    const uniqueNames = [];
+    orderedItems.forEach((item) => {
+      const name = String(item.nama_makanan || 'Makanan').trim();
+      if (name && !uniqueNames.includes(name)) {
+        uniqueNames.push(name);
+      }
+    });
+
+    let displayName = uniqueNames[0] || 'Makanan';
+    if (uniqueNames.length === 2) {
+      displayName = `${uniqueNames[0]} & ${uniqueNames[1]}`;
+    } else if (uniqueNames.length > 2) {
+      displayName = `${uniqueNames[0]}, ${uniqueNames[1]} +${uniqueNames.length - 2} lainnya`;
+    } else if (orderedItems.length > 1) {
+      displayName = `${displayName} (${orderedItems.length} item)`;
+    }
+
+    const totalKalori = round2(
+      orderedItems.reduce((sum, it) => sum + (Number(it.total_kalori ?? it.kalori) || 0), 0)
+    );
+    const totalProtein = round2(
+      orderedItems.reduce((sum, it) => sum + (Number(it.total_protein ?? it.protein) || 0), 0)
+    );
+    const totalKarbo = round2(
+      orderedItems.reduce((sum, it) => sum + (Number(it.total_karbohidrat ?? it.karbohidrat) || 0), 0)
+    );
+    const totalLemak = round2(
+      orderedItems.reduce((sum, it) => sum + (Number(it.total_lemak ?? it.lemak) || 0), 0)
+    );
+    const totalPorsi = Math.round(
+      orderedItems.reduce((sum, it) => sum + (Number(it.ukuran_porsi) || 0), 0)
+    );
+
+    const newestItem = rawItems[0];
+    const groupId = `meal-${orderedItems
+      .map((it, i) => it.id ?? i)
+      .join('_')}-${newestItem?.created_at || idx}`;
+
+    return {
+      id: groupId,
+      isGroup: true,
+      itemCount: orderedItems.length,
+      items: orderedItems,
+      nama_makanan: displayName,
+      ukuran_porsi: totalPorsi,
+      total_kalori: totalKalori,
+      total_protein: totalProtein,
+      total_karbohidrat: totalKarbo,
+      total_lemak: totalLemak,
+      created_at: newestItem?.created_at,
+      waktu: newestItem?.waktu,
+    };
+  });
+};
+
 export const readGuestScanQuota = (now = new Date()) => {
   const todayKey = toLocalDateKey(now);
   try {

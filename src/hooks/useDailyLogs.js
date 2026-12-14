@@ -6,6 +6,7 @@ import {
   toLocalDateKey,
   getPeriodRange,
   readGuestLogsByDate,
+  groupLogsIntoMeals,
 } from '../utils/dashboardStats';
 
 const MACRO_CATEGORY_COLORS = {
@@ -99,14 +100,24 @@ export const useDailyLogs = (activeTab = 'Minggu Ini', periodOffset = 0) => {
 
   const deleteGuestLog = useCallback((targetLog) => {
     if (!isGuest || !targetLog) return;
+    const targets = Array.isArray(targetLog)
+      ? targetLog
+      : Array.isArray(targetLog?.items)
+        ? targetLog.items
+        : [targetLog];
+    if (targets.length === 0) return;
+
     try {
       const existingObjs = JSON.parse(sessionStorage.getItem('guest_logs') || '[]');
       const nextObjs = Array.isArray(existingObjs)
         ? existingObjs.filter(
             (item) =>
-              !(
-                (targetLog.id !== undefined && item.id === targetLog.id) &&
-                item.created_at === targetLog.created_at
+              !targets.some(
+                (t) =>
+                  t &&
+                  t.id !== undefined &&
+                  item.id === t.id &&
+                  item.created_at === t.created_at
               )
           )
         : [];
@@ -118,27 +129,48 @@ export const useDailyLogs = (activeTab = 'Minggu Ini', periodOffset = 0) => {
   }, [isGuest]);
 
   const deleteAuthenticatedLog = useCallback(async (targetLog) => {
-    if (isGuest || !targetLog?.id) return;
+    if (isGuest || !targetLog) return;
+    const targets = (
+      Array.isArray(targetLog)
+        ? targetLog
+        : Array.isArray(targetLog?.items)
+          ? targetLog.items
+          : [targetLog]
+    ).filter((t) => t?.id !== undefined && t?.id !== null);
+
+    if (targets.length === 0) return;
+
     try {
-      await deleteFoodLog(targetLog.id);
+      await Promise.all(targets.map((t) => deleteFoodLog(t.id)));
       fetchedRangesRef.current = [];
-      const affectedDateKey = toLocalDateKey(targetLog.created_at || Date.now());
+      const deletedIds = new Set(targets.map((t) => t.id));
+      const affectedDates = [
+        ...new Set(targets.map((t) => toLocalDateKey(t.created_at || Date.now())).filter(Boolean)),
+      ];
 
       setLogsByDate((prev) => {
         const next = { ...prev };
         Object.keys(next).forEach((key) => {
-          next[key] = (next[key] || []).filter((item) => item.id !== targetLog.id);
+          next[key] = (next[key] || []).filter((item) => !deletedIds.has(item.id));
         });
         return next;
       });
 
-      if (affectedDateKey) {
+      if (affectedDates.length > 0) {
         try {
-          const refreshed = await fetchDailyLogs(affectedDateKey);
-          setLogsByDate((prev) => ({
-            ...prev,
-            [affectedDateKey]: Array.isArray(refreshed?.logs) ? refreshed.logs : [],
-          }));
+          const refreshedList = await Promise.all(
+            affectedDates.map(async (dateKey) => ({
+              dateKey,
+              data: await fetchDailyLogs(dateKey),
+            }))
+          );
+          setLogsByDate((prev) => {
+            const next = { ...prev };
+            refreshedList.forEach(({ dateKey, data }) => {
+              next[dateKey] = Array.isArray(data?.logs) ? data.logs : [];
+            });
+            return next;
+          });
         } catch {
           // state lokal sudah diperbarui setelah delete sukses
         }
@@ -188,7 +220,7 @@ export const useDailyLogs = (activeTab = 'Minggu Ini', periodOffset = 0) => {
     });
 
     const dailyKaloriValues = Object.values(activeDayTotals).filter((val) => val > 0);
-    const mealCount = logs.length;
+    const mealCount = groupLogsIntoMeals(logs).length;
     const activeDays = Object.keys(activeDayTotals).length;
     const avgDailyKalori = activeDays > 0 ? Math.round(totalKalori / activeDays) : 0;
 
