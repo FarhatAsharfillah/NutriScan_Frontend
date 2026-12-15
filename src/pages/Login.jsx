@@ -1,30 +1,55 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, CheckCircle2, UserPlus } from 'lucide-react';
 import { loginUser } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 
 const Login = () => {
   const navigate = useNavigate();
   const { login, loginAsGuest } = useAuth();
+  const passwordInputRef = useRef(null);
+
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [isEmailNotFound, setIsEmailNotFound] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (e) =>
-    setForm((prev) => ({ ...prev, [e.target.id]: e.target.value }));
+  const handleChange = (e) => {
+    const { id, value } = e.target;
+    setForm((prev) => ({ ...prev, [id]: value }));
+    if (id === 'email' && isEmailNotFound) {
+      setIsEmailNotFound(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setIsEmailNotFound(false);
     setLoading(true);
+
     try {
       const { token, user } = await loginUser(form);
       login(user, token);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login gagal. Periksa email & password.');
+      const status = err.response?.status;
+      const code = err.response?.data?.code;
+      const message = err.response?.data?.message;
+
+      if (code === 'EMAIL_NOT_FOUND' || status === 404) {
+        setIsEmailNotFound(true);
+        setError(message || 'Email belum terdaftar.');
+      } else if (code === 'INVALID_PASSWORD' || status === 401) {
+        setForm((prev) => ({ ...prev, password: '' }));
+        setError(message || 'Password yang Anda masukkan salah.');
+        setTimeout(() => {
+          passwordInputRef.current?.focus();
+        }, 0);
+      } else {
+        setError(message || 'Login gagal. Periksa email & password.');
+      }
     } finally {
       setLoading(false);
     }
@@ -124,8 +149,27 @@ const Login = () => {
             </div>
 
             {error && (
-              <div className="mb-5 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm font-medium animate-in fade-in">
-                {error}
+              <div
+                className={`mb-5 px-4 py-3.5 rounded-xl border text-sm animate-in fade-in ${isEmailNotFound
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-red-50 border-red-200 text-red-600'
+                  }`}
+              >
+                <p className="font-bold">{error}</p>
+                {isEmailNotFound && (
+                  <div className="mt-2.5 pt-2.5 border-t border-amber-200/80 flex flex-col gap-2">
+                    <p className="text-xs text-amber-800 font-medium leading-relaxed">
+                      Akun dengan email ini belum tersedia. Yuk buat akun baru untuk mulai mencatat nutrisi harianmu.
+                    </p>
+                    <Link
+                      to="/register"
+                      className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors"
+                    >
+                      <UserPlus size={14} strokeWidth={2.5} />
+                      Daftar Akun Sekarang
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
 
@@ -161,6 +205,7 @@ const Login = () => {
                     <Lock size={18} className="text-emerald-500" />
                   </div>
                   <input
+                    ref={passwordInputRef}
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     value={form.password}

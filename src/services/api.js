@@ -19,11 +19,17 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor — tangani error global (mis. 401 Unauthorized)
+// Response interceptor — tangani error global (mis. 401 Unauthorized pada sesi expired)
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = String(error.config?.url || '');
+    const isAuthEndpoint =
+      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
+    const isOnLoginPage =
+      typeof window !== 'undefined' && window.location.pathname === '/login';
+
+    if (error.response?.status === 401 && !isAuthEndpoint && !isOnLoginPage) {
       if (localStorage.getItem('isGuest') !== 'true') {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
